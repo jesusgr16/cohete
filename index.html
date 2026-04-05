@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PROPULSOR — Simulador de Combustión</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="hud-corner tl"></div>
+<div class="hud-corner tr"></div>
+<div class="hud-corner bl"></div>
+<div class="hud-corner br"></div>
+<div class="scanlines"></div>
+<canvas id="stars"></canvas>
+
+<div class="page">
+
+  <div class="header">
+    <div>
+      <div class="mission-tag">Misión FÍSICA-001 · Propulsión por Combustión</div>
+      <h1>PROPULSOR</h1>
+      <div class="header-sub">Tsiolkovsky · Flujo Másico · Ecuaciones Diferenciales</div>
+    </div>
+    <div class="status-pill"><div class="status-dot"></div>SISTEMA ACTIVO</div>
+  </div>
+
+  <div class="cards">
+    <div class="card hi"><div class="lbl">Velocidad Δv</div><div class="val" id="cv">0</div><div class="unit">m/s</div></div>
+    <div class="card"><div class="lbl">Desplazamiento</div><div class="val" id="cd">0</div><div class="unit">m</div></div>
+    <div class="card"><div class="lbl">Masa actual m(t)</div><div class="val" id="cm">—</div><div class="unit">kg</div></div>
+    <div class="card hot"><div class="lbl">Empuje F</div><div class="val" id="ct">0</div><div class="unit">N</div></div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn primary" id="startBtn" onclick="toggleSim()">▶ INICIAR</button>
+    <button class="btn" onclick="reset()">↺ REINICIAR</button>
+  </div>
+
+  <div class="main-grid">
+    <!-- ROCKET PANEL -->
+    <div class="rocket-panel">
+      <div class="rlbl">VEHÍCULO</div>
+      <svg width="100" height="175" viewBox="0 0 110 180">
+        <defs>
+          <linearGradient id="rg" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#1a1e3a"/>
+            <stop offset="45%" stop-color="#3a4488"/>
+            <stop offset="100%" stop-color="#161930"/>
+          </linearGradient>
+          <linearGradient id="rg2" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#252b58"/>
+            <stop offset="50%" stop-color="#4d5baa"/>
+            <stop offset="100%" stop-color="#202545"/>
+          </linearGradient>
+          <linearGradient id="fg" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#fffde0"/>
+            <stop offset="20%" stop-color="#ffe060"/>
+            <stop offset="55%" stop-color="#ff7820"/>
+            <stop offset="100%" stop-color="#bb1500"/>
+          </linearGradient>
+          <linearGradient id="fg2" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffee80"/>
+            <stop offset="100%" stop-color="#ff4400"/>
+          </linearGradient>
+          <filter id="gf"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          <filter id="gs"><feGaussianBlur stdDeviation="10"/></filter>
+        </defs>
+        <!-- Engine glow -->
+        <ellipse id="engineGlow" cx="55" cy="162" rx="30" ry="18" fill="#ff7820" opacity="0.45" filter="url(#gs)"/>
+        <!-- Flames -->
+        <g id="flameGroup">
+          <ellipse cx="55" cy="170" rx="15" ry="24" fill="url(#fg)" filter="url(#gf)"/>
+          <ellipse cx="44" cy="166" rx="7" ry="15" fill="url(#fg2)" opacity="0.75" style="animation:flame-side .55s infinite"/>
+          <ellipse cx="66" cy="166" rx="7" ry="15" fill="url(#fg2)" opacity="0.75" style="animation:flame-side .72s infinite .18s"/>
+          <ellipse cx="55" cy="183" rx="9" ry="9" fill="#991000" opacity="0.4"/>
+          <ellipse cx="55" cy="157" rx="4.5" ry="7" fill="#fff" opacity="0.88"/>
+        </g>
+        <!-- Nose cone -->
+        <polygon points="55,7 38,58 72,58" fill="url(#rg2)" stroke="rgba(79,124,255,0.28)" stroke-width="0.5"/>
+        <!-- Body -->
+        <rect x="38" y="56" width="34" height="88" fill="url(#rg)" stroke="rgba(79,124,255,0.18)" stroke-width="0.5"/>
+        <!-- Accent lines -->
+        <rect x="38" y="76" width="34" height="2.5" fill="rgba(79,124,255,0.38)"/>
+        <rect x="38" y="106" width="34" height="1.5" fill="rgba(79,124,255,0.2)"/>
+        <!-- Window -->
+        <circle cx="55" cy="70" r="8.5" fill="#07090f" stroke="rgba(0,229,255,0.5)" stroke-width="1"/>
+        <circle cx="55" cy="70" r="5.5" fill="rgba(0,229,255,0.1)"/>
+        <circle cx="52" cy="67" r="2.2" fill="rgba(0,229,255,0.45)"/>
+        <!-- Fins -->
+        <polygon points="38,116 21,152 38,146" fill="url(#rg)" stroke="rgba(79,124,255,0.18)" stroke-width="0.5"/>
+        <polygon points="72,116 89,152 72,146" fill="url(#rg)" stroke="rgba(79,124,255,0.18)" stroke-width="0.5"/>
+        <!-- Nozzle -->
+        <rect x="46" y="143" width="18" height="8" rx="1" fill="#08090f" stroke="rgba(79,124,255,0.28)" stroke-width="0.5"/>
+        <rect x="49" y="150" width="12" height="5" rx="1" fill="#111420"/>
+        <!-- Side detail lines -->
+        <line x1="38" y1="88" x2="38" y2="138" stroke="rgba(79,124,255,0.13)" stroke-width="0.5"/>
+        <line x1="72" y1="88" x2="72" y2="138" stroke="rgba(79,124,255,0.13)" stroke-width="0.5"/>
+      </svg>
+      <div class="rlbl">COMBUSTIBLE</div>
+      <div class="fuel-track"><div id="fuelFill"></div></div>
+      <div class="fuel-pct" id="fuelPct">100%</div>
+      <div class="burn-bar-wrap">
+        <div class="burn-bar-label"><span>QUEMADO</span><span id="burnPct">0%</span></div>
+        <div class="burn-bar-track"><div id="burnBar"></div></div>
+      </div>
+    </div>
+
+    <!-- RIGHT SIDE -->
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="ctrl-panel">
+        <div class="panel-title">Parámetros del sistema</div>
+        <div class="controls-grid">
+          <div class="ctrl">
+            <div class="lbl-row"><span class="name">MASA INICIAL m₀</span><span class="vtag" id="lm0">5000 kg</span></div>
+            <input type="range" min="1000" max="20000" value="5000" step="500" id="m0" oninput="updateLabel('lm0',this.value+' kg');reset()">
+          </div>
+          <div class="ctrl">
+            <div class="lbl-row"><span class="name">COMBUSTIBLE mf</span><span class="vtag" id="lmf">3000 kg</span></div>
+            <input type="range" min="500" max="15000" value="3000" step="500" id="mf" oninput="updateLabel('lmf',this.value+' kg');reset()">
+          </div>
+          <div class="ctrl">
+            <div class="lbl-row"><span class="name">EXHAUST ve</span><span class="vtag" id="lve">2500 m/s</span></div>
+            <input type="range" min="1000" max="4500" value="2500" step="100" id="ve" oninput="updateLabel('lve',this.value+' m/s');reset()">
+          </div>
+          <div class="ctrl">
+            <div class="lbl-row"><span class="name">FLUJO MÁSICO ṁ</span><span class="vtag" id="lmd">50 kg/s</span></div>
+            <input type="range" min="5" max="300" value="50" step="5" id="md" oninput="updateLabel('lmd',this.value+' kg/s');reset()">
+          </div>
+        </div>
+      </div>
+      <div class="charts-row">
+        <div class="chart-box">
+          <div class="chart-title">Masa m(t) vs Tiempo</div>
+          <div style="position:relative;height:130px"><canvas id="massChart"></canvas></div>
+        </div>
+        <div class="chart-box">
+          <div class="chart-title">Velocidad Δv vs Tiempo</div>
+          <div style="position:relative;height:130px"><canvas id="velChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EQUATIONS -->
+  <div class="eq-section">
+    <div class="panel-title">Modelo matemático</div>
+    <div class="eq-grid">
+      <div class="eq-item">
+        <div class="eq-formula">Δv = ve · ln(m₀/m)</div>
+        <div class="eq-desc">Ecuación de Tsiolkovsky. Variación de velocidad según razón de masas.</div>
+      </div>
+      <div class="eq-item">
+        <div class="eq-formula">m(t) = m₀ − ṁ · t</div>
+        <div class="eq-desc">Masa del sistema. Decrece linealmente al consumirse el propelente.</div>
+      </div>
+      <div class="eq-item">
+        <div class="eq-formula">F = ṁ · ve</div>
+        <div class="eq-desc">Fuerza de empuje (N). Flujo másico por velocidad de exhaust.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INFO -->
+  <div class="info-section">
+    <div class="info-card">
+      <h3><span class="dot"></span>¿Qué es un propulsor?</h3>
+      <p>Un motor de cohete genera empuje expulsando gases a alta velocidad. La combustión libera energía que acelera los gases por la tobera. Por la 3ª Ley de Newton, el cohete es empujado en dirección opuesta.</p>
+    </div>
+    <div class="info-card">
+      <h3><span class="dot"></span>Masa y combustión</h3>
+      <p>La masa disminuye continuamente al ritmo ṁ (kg/s). A mayor razón m₀/m (masa inicial vs seca), mayor Δv obtenida — esto es la "razón de masa", clave en diseño de cohetes multietapa.</p>
+    </div>
+    <div class="info-card">
+      <h3><span class="dot"></span>Aplicaciones reales</h3>
+      <ul>
+        <li>Cohetes espaciales (Falcon 9, Ariane, SLS)</li>
+        <li>Cálculo de delta-v para maniobras orbitales</li>
+        <li>Optimización propelente vs carga útil</li>
+        <li>Sistemas de maniobra satelital (RCS)</li>
+      </ul>
+    </div>
+    <div class="info-card">
+      <h3><span class="dot"></span>Impulso específico (Isp)</h3>
+      <p>Isp = ve / g₀ mide eficiencia del motor en segundos. Un motor H₂+O₂ tiene ~450 s. Los motores iónicos superan 3000 s con bajo empuje. Tsiolkovsky conecta Isp con la capacidad de maniobra total.</p>
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
